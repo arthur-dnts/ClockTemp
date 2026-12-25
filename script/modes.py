@@ -1,5 +1,4 @@
 """
-# modes.py - Copyright (c) 2025 Arthur Dantas
 # This file is part of ClockTemp, licensed under the GNU General Public License v3.
 # See <https://www.gnu.org/licenses/> for details.
 """
@@ -9,10 +8,24 @@ from temperature import get_weather
 from cal import render_calendar
 from datetime import datetime
 from curses.textpad import Textbox, rectangle
-from math import ceil
 from tools import Keys
 import curses
+import math
 import time
+
+# Function to verify minimum width and height for proper content display
+MIN_WIDTH = 60
+MIN_HEIGHT = 12
+
+def check_window(stdscr, height, width, args):
+    if height < MIN_HEIGHT or width < MIN_WIDTH:
+        if height >= 1 and width >= 1:
+            stdscr.erase()
+            msg = f"Terminal too small: min {MIN_WIDTH}x{MIN_HEIGHT} (got {width}x{height})"
+            center_highlighted_text(stdscr, height, width, "", msg, height // 2, args)
+            stdscr.refresh()
+        return False
+    return True
 
 # Function to center and highlight text
 def center_highlighted_text(stdscr, height, width, text, description, start_y_offset, args):
@@ -27,7 +40,7 @@ def center_highlighted_text(stdscr, height, width, text, description, start_y_of
 
         if start_y_offset + i < height and start_x + line_width <= width:
             stdscr.addstr(start_y_offset + i, start_x, line, curses.color_pair(1) | curses.A_BOLD)
-            stdscr.addstr(start_y_offset + i, start_x + len(line), description, curses.color_pair(1) | (curses.A_DIM if args.bd == "false" else curses.A_BOLD))
+            stdscr.addstr(start_y_offset + i, start_x + len(line), description, curses.color_pair(1) | (curses.A_BOLD if args.bold else curses.A_DIM))
 
 def help_menu(stdscr, height, width, args):
     # Centralize help menu on terminal
@@ -36,7 +49,6 @@ def help_menu(stdscr, height, width, args):
     ██   ██    ██ ██ ██   ███▛    ██   ██ ██ ███ ███ ██ ██ 
     ██   ██    ██ ██ ██   ██ █▙   ██   ██▛▘  ██ █ ██ ████▛ 
     ▜███ ▜████ ▜███▛ ▜███ ██ ██   ██   ▜████ ██   ██ ██    
-                                             Version 1.2.3 
     """
 
     logo_start_x = width
@@ -52,47 +64,40 @@ def help_menu(stdscr, height, width, args):
     center_highlighted_text(stdscr, height, width, "Q / ESC : ", "Close program", logo_start_y + 11, args)
 
 def draw_clock(stdscr, height, width, state, args):
-
-    temp_format = state.last_temp
-
     # Update temperature every 10 minutes
     if time.time() - state.last_temp_update >= 600:
-        try:
-            current_temp = get_weather(args.lat, args.lon)
-            if isinstance(current_temp, (int, float)):
-                if args.tu == "f":
-                    temp_format = f"{float((current_temp * 9/5) + 32):.1f}"
-                else:
-                    temp_format = f"{float(current_temp):.1f}"
-            else:
-                temp_format = "N/A"
-            state.last_temp_update = time.time()
-        except:
-            temp_format = "N/A"
+        state.last_temp = get_weather(args.latitude, args.longitude)
+        state.last_temp_update = time.time()
 
-    # Change temperature format based on args.tu
-    temp_unit = "ºF" if args.tu == "f" and temp_format != "N/A" else "ºC" if args.tu == "c" and temp_format != "N/A" else ""
+    temp = state.last_temp
 
-    # Change date format based on args.df
-    date_format = "%m/%d/%Y" if args.df == "mm/dd" else "%d/%m/%Y"
+    # Change temperature unit based on args.fahrenheit
+    if temp is None:
+        temp_str = ""
+    else:
+        temp_format = temp * 9/5 + 32 if args.fahrenheit else temp
+        unit = "F" if args.fahrenheit else "C"
+        temp_str = f"{temp_format:.1f}°{unit}"
+
+    # Change date format based on args.date
+    date_format = "%m/%d/%Y" if args.date == "mdy" else "%d/%m/%Y"
     current_date = datetime.today().strftime(date_format)
 
-    date_temp = f"{current_date} · {temp_format}{temp_unit}" if isinstance(temp_format, (int, float)) else f"{current_date} · {temp_format}{temp_unit}"
+    date_temp = current_date
+    if temp_str:
+        date_temp += f" · {temp_str}"
 
-    # Change time format based on args.tf and args.s
-    time_format = "%H:%M:%S" if args.tf == "24" and args.s == "true" else "%H:%M" if args.tf == "24" else "%I:%M:%S" if args.s == "true" else "%I:%M"
+    # Change time format based on args.time and args.seconds
+    time_format = "%H:%M" if args.time else "%I:%M"
+    current_time = time_format + ":%S" if args.seconds else time_format
 
-    # Add meridiem indicator for 12-hour format
-    if args.tf == "12":
+    # Add meridiem indicator for 12-hour format based on args.time
+    if not args.time:
         meridian = datetime.now().strftime("%p")
-        if meridian == "AM":
-            meridian_indicator = "[AM]"
-        else:
-            meridian_indicator = "[PM]"
-        date_temp += f" · {meridian_indicator}"
+        date_temp += f" · [{meridian}]"
 
-    time_format = format_clock(datetime.now(), time_format)
-    current_time_lines = render_digits(time_format)
+    current_time = format_clock(datetime.now(), current_time)
+    current_time_lines = render_digits(current_time)
 
     # Centralize clock, date and temperature on terminal
     clock_start_y = (height - len(current_time_lines)) // 2
@@ -100,15 +105,14 @@ def draw_clock(stdscr, height, width, state, args):
     center_highlighted_text(stdscr, height, width, current_time_lines, "", clock_start_y, args)
     center_highlighted_text(stdscr, height, width, "", date_temp, clock_start_y + 6, args)
 
-    return temp_format, state.last_temp_update
+    return temp, state.last_temp_update
 
 def draw_calendar(stdscr, height, width, state, args):
-
     # Centralize calendar on terminal
     calendar_lines, calendar_attrs = render_calendar(state.calendar_year, state.calendar_month)
     calendar_height = len(calendar_lines)
     calendar_width = max(len(line) for line in calendar_lines)
-    calendar_start_y = (height - calendar_height) // 2 - 1
+    calendar_start_y = (height - calendar_height) // 2 
     calendar_start_x = (width - calendar_width) // 2
 
     # Centralize hint on terminal
@@ -133,7 +137,6 @@ def draw_calendar(stdscr, height, width, state, args):
                     x += 1
 
 def draw_stopwatch(stdscr, height, width, state, args):
-
     if state.stopwatch_running:
         state.stopwatch_total_time = int(time.time() - state.stopwatch_start + state.stopwatch_accumulated)
     else:
@@ -190,12 +193,12 @@ def draw_timer(stdscr, height, width, state, args):
             # Convert input from minutes to seconds
             try:
                 minutes = float(box.gather().strip())
-                if minutes <= 0:
+                if not math.isfinite(minutes) or minutes <= 0:
                     state.timer_input_mode = True
                     curses.curs_set(0)
                     return state.timer_total_time, state.initial_time, state.timer_running, state.timer_input_mode
 
-                state.timer_total_time = int(minutes * 60)
+                state.timer_total_time = float(minutes * 60)
                 state.initial_time = state.timer_total_time
 
                 state.timer_start = time.time()
@@ -228,12 +231,12 @@ def draw_timer(stdscr, height, width, state, args):
                 wait_msg = "Returning to clock mode in {} seconds..."
 
                 center_highlighted_text(stdscr, height, width, "Timer finished.", "", end_start_y, args)
-                for i in range(50):
+                curses.beep()
+                for i in range(30):
                     if stdscr.getch() != -1:
                         break
-                    center_highlighted_text(stdscr, height, width, "", wait_msg.format(ceil((50-i)/10)), end_start_y + 1, args)
+                    center_highlighted_text(stdscr, height, width, "", wait_msg.format(math.ceil((30-i)/10)), end_start_y + 1, args)
                     stdscr.refresh()
-                    curses.beep()
                     time.sleep(0.1) # Add delay to show countdown properly
             
             else:
@@ -256,3 +259,4 @@ def draw_timer(stdscr, height, width, state, args):
     except (KeyboardInterrupt, curses.error):
         curses.curs_set(0)
         return state.timer_total_time, state.initial_time, state.timer_running, False
+

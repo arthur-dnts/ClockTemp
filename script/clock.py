@@ -1,10 +1,10 @@
 """
-# clock.py - Copyright (c) 2025 Arthur Dantas
 # This file is part of ClockTemp, licensed under the GNU General Public License v3.
 # See <https://www.gnu.org/licenses/> for details.
 """
 
 import time
+import math
 
 """
 Copyright (c) 2009-2018 tty-clock contributors
@@ -67,9 +67,10 @@ def format_clock(time_obj, format):
 
 # Format total seconds into HH:MM:SS for stopwatch and timer
 def format_time(total_seconds):
-    hours = total_seconds // 3600
-    minutes = (total_seconds % 3600) // 60
-    seconds = total_seconds % 60
+    total = int(math.ceil(total_seconds))
+    hours = total // 3600
+    minutes = (total % 3600) // 60
+    seconds = total % 60
     return f"{hours:02}:{minutes:02}:{seconds:02}"
 
 # Render digits for clock, stopwatch and timer

@@ -34,34 +34,34 @@ Prerequisites: [Python](https://www.python.org/) version 3.x and [requests](http
  ```
 
 > [!TIP]
-Since ClockTemp has many customization options, you can create an alias in Bashrc / Zshrc to set the desired options once.
+Since ClockTemp has many customization options, you can create an alias in Bashrc / Zshrc  to set the desired options once.
 
-1. On your terminal open bashrc / zshrc
- ```
- nano ~/.bashrc # If Bash is your shell
- ```
-
- ```
- nano ~/.zshrc # If ZSH is your shell
- ```
+1. On your terminal:
+> 1.1. If you use Bash or ZSH:
+  ```
+  nano ~/.bashrc OR ~/.zshrc
+  ```
+> 1.2. If you use Fish:
+  ```
+  nano ~/.config/fish/config.fish
+  ```
 2. At the end of the file add your custom configuration
+>2.1. If you use Bash or ZSH:
  ```
- alias clocktemp='clocktemp -tf YOUR_TIME_FORMAT -df YOUR_DATE_FORMAT -tu YOUR_TEMPERATURE_UNIT -s SHOW_OR_HIDE_SECONDS -lat YOUR_LATITUDE -lon YOUR_LONGITUDE -c YOUR_TEXT_COLOR -b YOUR_BACKGROUND_COLOR'
+ alias clocktemp='clocktemp -d dmy -S -P -lat LATITUDE -lon LONGITUDE -c FOREGROUND_COLOR -b BACKGROUND_COLOR'
  ```
+>2.2. If you use Fish:
+```
+alias clocktemp "clocktemp -d dmy -S -P -lat LATITUDE -lon LONGITUDE -c FOREGROUND_COLOR -b BACKGROUND_COLOR"
+```
 3. Save your changes pressing <code>CTRL + O</code> > <code>ENTER</code> and exit with <code>CTRL + X</code>
 
 4. Apply changes on your terminal
  ```
- source ~/.bashrc # If Bash is your shell
+ source ~/.bashrc OR source ~/.zshrc OR source ~/.config/fish/config.fish 
  ```
 
- ```
- source ~/.zshrc # If ZSH is your shell
- ```
 5. Now whenever you run the <code>clocktemp</code> command without arguments the alias will cause the previously saved settings to be loaded.
- ```
- clocktemp
- ```
 
 ## Remove ClockTemp
 
@@ -81,24 +81,24 @@ If you want to remove ClockTemp from your environment variables, follow these st
 
 | COMMAND | CHOICES | DEFAULT | FUNCTION |
 |:-------:|:-------:|:-------:|:--------:|
-| -h, --help | None | None | Show help message and exit |
-| -v, --version | None | None | Show program's version and exit |
-| -stopwatch, -s | None | None | Start directly in stopwatch mode |
-| -timer, -t | Optional minutes (e.g. 5) | None | Start directly in timer mode |
-| -tf     | 12 / 24 |   12    | Change time format between 12-hour and 24-hour |
-| -df     | mm/dd / dd/mm |   mm/dd    | Change date format between MM/DD/YYYY and DD/MM/YYYY |
-| -tu     | c / f |   c    | Change temperature unit between Celsius and Fahrenheit |
-| -bd     | true / false |   false    | Use bold characters |
-| -s, -sec | true / false |   true    | Show or hide seconds |
-| -a      | true / false |   true    | Stop timer/stopwatch after reset |
-| -c      | white / black / red / yellow / green / cyan / blue / magenta |   white    | Change text color |
+| -h, --help | --- | --- | Show help message and exit |
+| -v, --version | --- | --- | Show programs version and exit |
+| -s, --stopwatch | --- | --- | Start directly in stopwatch mode |
+| -t, --timer | Optional minutes (e.g. 5) | --- | Start directly in timer mode |
+| -d, --date     | mdy / dmy |   mdy   | Change date format between MM/DD/YYYY and DD/MM/YYYY |
+| -T, --time     | --- |   12    | Enable 24-hour in clock mode |
+| -F, --fahrenheit     | --- |   ºC    | Change temperature unit to Fahrenheit |
+| -B, --bold     | --- |   Disabled    | Enable bold characters |
+| -S, --seconds | --- |   Disabled    | Enable seconds in clock mode |
+| -P, --pause      | --- |   Disabled    | Pause timer/stopwatch after reset |
+| -c      | white / black / red / yellow / green / cyan / blue / magenta |   white    | Change foreground color |
 | -b      | default / white / black / red / yellow / green / cyan / blue / magenta |   default    | Change background color |
-| -lat    | Any latitude |   0    | Use the user's latitude to get weather data from Open-Meteo API |
-| -lon    | Any longitude |   0    | Use the user's longitude to get weather data from Open-Meteo API |
+| -lat    | Latitude [-90º, 90º] |   ---    | Use the users latitude to get weather data from Open-Meteo API |
+| -lon    | Longitude [-180º, 180º] |   ---    | Use the users longitude to get weather data from Open-Meteo API |
 
 Example command:
  ```
- clocktemp -tf 24 -df dd/mm -tu c -s true -lat 12.345 -lon -67.891 -c cyan -b default
+ clocktemp -T -d dmy -S -lat 6.97 -lon 158.22 -c cyan -b white
  ```
 
 |   KEYS   | FUNCTION |
@@ -107,8 +107,8 @@ Example command:
 | c        | Switch to calendar mode |
 | s        | Switch to stopwatch mode |
 | t        | Switch to timer mode |
-| h        | Switch to help menu |
 | r        | Reset (only in stopwatch or timer modes) |
+| ?        | Switch to help menu |
 | SPACEBAR | Pause/Resume (only in stopwatch or timer modes) |
 | < / ,    | Previous month (only in calendar mode) |
 | > / .    | Next month (only in calendar mode) |
@@ -157,8 +157,8 @@ The <code>ClockTemp</code> project as a whole is licensed under the GNU General 
 
 ## Contributors
 
-| [<div><img width=100 src="https://avatars.githubusercontent.com/u/73240555?v=4"><br><span>Arthur D.</span></div>][Arthur D.] | [<div><img width=100 src="https://avatars.githubusercontent.com/u/193435795?v=4"><br><span>binsld</span></div>][Sergeev Lev] | [<div><img width=100 src="https://avatars.githubusercontent.com/u/132654506?v=4"><br><span>Keithse</span></div>][Keithsel] |
-|:-------:|:-------:|:-------:|
+| [<div><img width=100 src="https://avatars.githubusercontent.com/u/73240555?v=4"><br><span>Arthur D.</span></div>][Arthur D.] | [<div><img width=100 src="https://avatars.githubusercontent.com/u/193435795?v=4"><br><span>binsld</span></div>][Sergeev Lev] | [<div><img width=100 src="https://avatars.githubusercontent.com/u/132654506?v=4"><br><span>Keithse</span></div>][Keithsel] | [<div><img width=100 src="https://avatars.githubusercontent.com/u/86223428?v=4"><br><span>Keithse</span></div>][KarthickRaghul] |
+|:-------:|:-------:|:-------:|:-------:|
 
 ## Star History
 
@@ -174,3 +174,4 @@ The <code>ClockTemp</code> project as a whole is licensed under the GNU General 
 [Arthur D.]: https://github.com/arthur-dnts
 [Sergeev Lev]: https://github.com/binsld
 [Keithsel]: https://github.com/Keithsel
+[KarthickRaghul]: https://github.com/KarthickRaghul

@@ -1,7 +1,6 @@
 #!/usr/bin/python3
 
 """
-# ClockTemp - Copyright (c) 2025 Arthur Dantas
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
 # the Free Software Foundation, either version 3 of the License, or
@@ -9,49 +8,41 @@
 # See <https://www.gnu.org/licenses/> for details.
 """
 
-from modes import draw_clock, draw_calendar, draw_stopwatch, draw_timer, help_menu
+from modes import draw_clock, draw_calendar, draw_stopwatch, draw_timer, help_menu, check_window
 from datetime import datetime
-from tools import Keys
+from tools import Colors, Keys
 import argparse
 import curses
 import select
+import math
 import time
 import sys
 
 # Add the path to the clocktemp module
 sys.path.append("/usr/local/share/clocktemp")
+VERSION = "1.3.0"
 
 def parse_args():
     # Args to command line
-    parser = argparse.ArgumentParser(description="ClockTemp is a simple and customizable TUI clock based on tty-clock", add_help=False)
-    parser.add_argument("-h", "--help", action="store_true", help="Show this help message and exit")
-    parser.add_argument("-v", "--version", action="store_true", help="Show program's version and exit")
-    parser.add_argument("-stopwatch", "--stopwatch", action="store_true", help="Start directly in stopwatch mode")
-    parser.add_argument("-timer", "--timer", "-t", nargs="?", const="prompt", default=None, help="Start directly in timer mode (optionally provide duration in minutes, e.g. -t 5)")
-    parser.add_argument("-tf", default="12", help="Time format: 12 (default) for 12-hour clock, 24 for 24-hour clock")
-    parser.add_argument("-df", default="mm/dd", help="Date format: dd/mm for day/month/year, mm/dd (default) for month/day/year")
-    parser.add_argument("-tu", default="c", help="Temperature unit: c (default) for Celsius, f for Fahrenheit")
-    parser.add_argument("-bd", default="false", help="Use bold characters (default=False)")
-    parser.add_argument("-s", nargs="?", const="__STOPWATCH__", default="true", help="Show/Hide seconds (default=True) or start directly in stopwatch mode (-s)")
-    parser.add_argument("-sec", default=None, help="Show/Hide seconds: true (default) to show, false to hide")
-    parser.add_argument("-a", default="true", help="Stop timer/stopwatch after reset (default=True)")
-    parser.add_argument("-lat", default="0", help="Latitude of your current location")
-    parser.add_argument("-lon", default="0", help="Longitude of your current location")
-    parser.add_argument("-c", default="white", help="Text color: white (default), black, red, yellow, green, cyan, blue, magenta")
+    parser = argparse.ArgumentParser(prog="ClockTemp", description="ClockTemp is a simple and customizable TUI clock that displays time, date, temperature and more!", epilog="View more on GitHub: https://github.com/arthur-dnts/ClockTemp", add_help=False)
+    parser.add_argument("-h", "--help", action="help", help="Show help message and exit")
+    parser.add_argument("-v", "--version", action="version", version=f"ClockTemp {VERSION}")
+    parser.add_argument("-c", default="white", help="Foreground color: white (default), black, red, yellow, green, cyan, blue, magenta")
     parser.add_argument("-b", default="default", help="Background color: default (terminal default), white, black, red, yellow, green, cyan, blue, magenta")
-
+    parser.add_argument("-s", "--stopwatch", action="store_true", help="Start directly in stopwatch mode")
+    parser.add_argument("-t", "--timer", type=float, nargs="?", const="prompt", default=None, help="Start directly in timer mode (optionally provide duration in minutes, e.g. -t 5)")
+    parser.add_argument("-d", "--date", default="mdy", help="Date format: dmy for day/month/year, mdy (default) for month/day/year")
+    parser.add_argument("-T", "--time", action="store_true", help="Enable 24-hour clock")
+    parser.add_argument("-F", "--fahrenheit", action="store_true", help="Change temperature unit to Fahrenheit")
+    parser.add_argument("-B", "--bold", action="store_true", help="Use bold characters")
+    parser.add_argument("-S", "--seconds", action="store_true" , help="Show seconds in clock mode")
+    parser.add_argument("-P", "--pause", action="store_true", help="Pause timer/stopwatch after reset")
+    parser.add_argument("-lat", "--latitude", type=float, help="Latitude [-90, 90] of a given location")
+    parser.add_argument("-lon", "--longitude", type=float, help="Longitude [-180, 180] of a given location")
     args = parser.parse_args()
     return validate_args(args, parser)
 
 def validate_args(args, parser):
-    # Check if -s was used as a flag to start stopwatch
-    if args.s == "__STOPWATCH__":
-        args.stopwatch = True
-        args.s = "true"
-
-    if args.sec is not None:
-        args.s = args.sec.lower()
-
     # Check mutual exclusivity of stopwatch and timer start modes
     if args.stopwatch and args.timer is not None:
         parser.error("Cannot start with both stopwatch and timer. Choose either -stopwatch (-s) or -timer (-t).")
@@ -60,19 +51,20 @@ def validate_args(args, parser):
     if args.timer is not None and args.timer != "prompt":
         try:
             timer_min = float(args.timer)
-            if timer_min <= 0:
+            if not math.isfinite(timer_min) or timer_min <= 0:
                 parser.error(f"Invalid timer duration: {args.timer}. Must be greater than 0.")
         except ValueError:
             parser.error(f"Invalid timer duration: {args.timer}. Choose a positive number of minutes, e.g. -t 5.")
 
+    # Validate latitude and longitude values
+    if args.latitude is not None and not -90 <= args.latitude <= 90:
+        parser.error(f"Invalid latitude value [-90, 90]: {args.latitude}")
+    if args.longitude is not None and not -180 <= args.longitude <= 180:
+        parser.error(f"Invalid longitude value [-180, 180]: {args.longitude}")
+
     # Valid arguments
     valid_options = {
-        "tf": {"12", "24"},
-        "df": {"dd/mm", "mm/dd"},
-        "tu": {"c", "f"},
-        "bd": {"true", "false"},
-        "s": {"true", "false"},
-        "a": {"true", "false"},
+        "date": {"dmy", "mdy"},
         "c": {"white", "black", "red", "yellow", "green", "cyan", "blue", "magenta"},
         "b": {"default", "white", "black", "red", "yellow", "green", "cyan", "blue", "magenta"}
     }
@@ -88,62 +80,11 @@ def validate_args(args, parser):
 
     return args
 
-def show_version():
-    version_text = "ClockTemp version 1.2.3"
-    print(version_text)
-    sys.exit(0)
-
-def show_help():
-    help_text = """
-        ClockTemp - A simple and customizable TUI clock based on tty-clock
-        Version: 1.2.3
-
-        Usage: clocktemp [OPTIONS]
-
-        Options:
-        -h, --help           Show this help message and exit
-        -v, --version        Show program's version and exit
-        -stopwatch, -s       Start directly in stopwatch mode
-        -timer, -t [MIN]     Start directly in timer mode (optional minutes, e.g. -t 5)
-        -tf [12, 24]         Time format: 12 (default) for 12-hour clock, 24 for 24-hour clock
-        -df [mm/dd, dd/mm]   Date format: mm/dd (default) for month/day/year, dd/mm for day/month/year
-        -tu [c,f]            Temperature unit: c (default) for Celsius, f for Fahrenheit
-        -bd [true, false]    Use bold characters: false (default) to disable, true to enable
-        -s, -sec [true, false] Show/Hide seconds: true (default) to show, false to hide
-        -a [true, false]     Stop timer/stopwatch after reset: true (default) to stop, false to continue
-        -c COLOR             Text color: white (default), black, red, yellow, green, cyan, blue, magenta
-        -b COLOR             Background color: default (terminal default), white, black, red, yellow, green, cyan, blue, magenta
-        -lat LATITUDE        Latitude of your current location: (default: 0)
-        -lon LONGITUDE       Longitude of your current location: (default: 0)
-
-        keys:
-        w                    Switch to clock mode
-        c                    Switch to calendar mode
-        s                    Switch to stopwatch mode
-        t                    Switch to timer mode
-        h                    Switch to help menu
-        r                    Reset (only in stopwatch or timer modes)
-        SPACEBAR             Pause/Resume (only in stopwatch or timer modes)
-        < or ,               Show previous month (only in calendar mode)
-        > or .               Show next month (only in calendar mode)
-        q or ESC             Quit program
-
-        Note:
-        - Options are case-insensitive (e.g., -c RED or -c red both work).
-        - In calendar mode, the current day is highlighted with inverted colors (background from -c, text from -b).
-
-        Command example:
-        clocktemp -tf 24 -df dd/mm -tu c -s true -lat 12.345 -lon -67.891 -c black -b white
-    """
-
-    print(help_text)
-    sys.exit(0)
-
 class initial_state:
     def __init__(self, stdscr):
         # Initialize variables for clock
-        self.last_temp = ""                               # Stores the last temperature
-        self.last_temp_update = 0                         # Temperature update time
+        self.last_temp = None                             # Stores the last temperature
+        self.last_temp_update = 0                         # Last temperature update time
         self.last_height, self.last_width = stdscr.getmaxyx() # Terminal size
         self.mode = "clock"                               # Default mode
 
@@ -183,36 +124,11 @@ def main(stdscr, args):
             state.timer_running = True
             state.timer_input_mode = False
 
-    # Map text color
-    color_map = {
-        "white": curses.COLOR_WHITE,
-        "black": curses.COLOR_BLACK,
-        "red": curses.COLOR_RED,
-        "yellow": curses.COLOR_YELLOW,
-        "green": curses.COLOR_GREEN,
-        "cyan": curses.COLOR_CYAN,
-        "blue": curses.COLOR_BLUE,
-        "magenta": curses.COLOR_MAGENTA
-    }
-
-    # Map background color
-    bg_color_map = {
-        "default": -1, # terminal default color (transparent)
-        "white": curses.COLOR_WHITE,
-        "black": curses.COLOR_BLACK,
-        "red": curses.COLOR_RED,
-        "yellow": curses.COLOR_YELLOW,
-        "green": curses.COLOR_GREEN,
-        "cyan": curses.COLOR_CYAN,
-        "blue": curses.COLOR_BLUE,
-        "magenta": curses.COLOR_MAGENTA
-    }
-
     # Initialize colors
     curses.start_color()
     curses.use_default_colors()
-    text_color = color_map[args.c]
-    background_color = bg_color_map[args.b]
+    text_color = Colors.color_map[args.c]
+    background_color = Colors.color_map[args.b]
     curses.init_pair(1, text_color, background_color)
     inverted_text_color = background_color if background_color != -1 else curses.COLOR_BLACK
     inverted_background_color = text_color
@@ -251,18 +167,18 @@ def main(stdscr, args):
                 state.mode = "timer"
                 if state.timer_total_time == 0:
                     state.timer_input_mode = True
-            elif key in (Keys.h, Keys.H):
+            elif key == Keys.QUESTION:
                 state.mode = "help"
                 state.timer_input_mode = False
             elif key in (Keys.r, Keys.R):
                 if state.mode == "stopwatch":
                     state.stopwatch_start = time.time()
                     state.stopwatch_accumulated = 0
-                    state.stopwatch_running = args.a == "false"
+                    state.stopwatch_running = not args.pause
                 elif state.mode == "timer":
                     state.timer_start = time.time()
                     state.timer_total_time = state.initial_time
-                    state.timer_running = args.a == "false"
+                    state.timer_running = not args.pause
             elif key == Keys.SPACE:
                 if state.mode == "stopwatch":
                     if state.stopwatch_running:
@@ -293,6 +209,10 @@ def main(stdscr, args):
         stdscr.erase()
 
         height, width = stdscr.getmaxyx() # Get terminal size
+        # Check if the terminal has the minimum requirements for display content
+        if not check_window(stdscr, height, width, args):
+            time.sleep(0.2)
+            continue
         resized = height != state.last_height or width != state.last_width # Check if terminal size has changed
         if resized: # If resized clear terminal to avoid artifacts
             stdscr.clear()
@@ -321,9 +241,4 @@ def main(stdscr, args):
 
 if __name__ == "__main__":
     args = parse_args()
-    if args.help:
-        show_help()
-    elif args.version:
-        show_version()
-    else:
-        curses.wrapper(main, args)
+    curses.wrapper(main, args)

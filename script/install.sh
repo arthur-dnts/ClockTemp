@@ -1,7 +1,6 @@
 #!/bin/bash
 
 # install.sh - Installs ClockTemp on the system
-# Copyright (c) 2025 Arthur Dantas
 # Licensed under the GNU General Public License v3
 
 # Check if running as root

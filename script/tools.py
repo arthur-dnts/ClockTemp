@@ -1,3 +1,23 @@
+"""
+# This file is part of ClockTemp, licensed under the GNU General Public License v3.
+# See <https://www.gnu.org/licenses/> for details.
+"""
+
+import curses
+
+class Colors:
+    color_map = {
+        "default": -1, # terminal default color (transparent)
+        "white": curses.COLOR_WHITE,
+        "black": curses.COLOR_BLACK,
+        "red": curses.COLOR_RED,
+        "yellow": curses.COLOR_YELLOW,
+        "green": curses.COLOR_GREEN,
+        "cyan": curses.COLOR_CYAN,
+        "blue": curses.COLOR_BLUE,
+        "magenta": curses.COLOR_MAGENTA
+    }
+
 class Keys:
     # Spec
     ESC = 27
@@ -7,7 +27,8 @@ class Keys:
     COMMA = 44
     LESS = 60
     GREATER = 62
-    
+    QUESTION = 63
+
     # Letters
     A=65
     B=66

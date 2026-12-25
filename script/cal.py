@@ -1,6 +1,5 @@
-"""
-# cal.py - Copyright (c) 2025 Arthur Dantas
 # This file is part of ClockTemp, licensed under the GNU General Public License v3.
+"""
 # See <https://www.gnu.org/licenses/> for details.
 """
 
@@ -16,17 +15,8 @@ def render_calendar(year=None, month=None):
     
     calendar.setfirstweekday(calendar.SUNDAY) # Set first day of the week to Sunday
 
-    # Adjust month and year if out of range
-    if month < 1:
-        month = 12
-        year -= 1
-    elif month > 12:
-        month = 1
-        year += 1
-    
     cal = calendar.monthcalendar(year, month)
-    month_name = calendar.month_name[month]
-    header = f"{month_name} {year}"
+    header = f"{calendar.month_name[month]} {year}"
     
     lines = [header.center(20)]
     lines.append("")
